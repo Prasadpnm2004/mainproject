@@ -245,11 +245,11 @@ This is the whole remaining project. No more scope decisions after this document
 
 ---
 
-## §8 Project State Summary — Sessions 26–40 (Supervisor update 2026-12-01)
+## §8 Project State Summary — Sessions 26–41 (Supervisor update 2026-12-01)
 
 *This section is maintained by the Research Supervisor and updated after each review cycle. It is the single source of verified project state.*
 
-### Verified Completion State (as of Session 40 review / commit `a537910`)
+### Verified Completion State (as of Session 41 review / commit `1865c09`)
 
 | Area | Status | Notes |
 |---|---|---|
@@ -261,24 +261,21 @@ This is the whole remaining project. No more scope decisions after this document
 | **Test suite** | ✅ 524 passing / 544 collected | 20 excluded (`test_scorer_transformers.py`, requires GPU). Arithmetic independently verified. |
 | **`paper_draft.md`** | ✅ Authoritative, current | All session edits through Session 37 applied (`v2.1.0`). Single source of truth for paper content. |
 | **`references.bib`** | ✅ Current | **24** BibTeX entries. All 19 `\cite*` calls (14 unique keys) in `paper.tex` resolve cleanly. |
-| **`paper.tex`** | ✅ **Compilation-ready (static check)** | Session 40 (`a537910`) fixed line 772 brace/tail corruption, removed `tab:full_sweep`, corrected `tab:trap_obs` S24 run 7 notes (`boss@company.com`), wrapped all 5 tables in `threeparttable`, fixed duplicate `sec:ablation`, converted SCC/Trap/AFP to `\subsubsection`s, and restored `\subsection{Related Work}`. Still awaits live `pdflatex` compilation. |
-| **`docs/paper_table.tex`** | ✅ **Compilation-ready (static check)** | Escaped `\$0.00` (16 rows), replaced Unicode `—` with `---`, wrapped in `threeparttable`. *(Note: `experiments/paper_table.tex` remains unedited.)* |
-| **`docs/ablation_table.tex`** | ✅ **Compilation-ready (static check)** | Escaped `$D_{\mathrm{tfidf}}$` / `$D_{\mathrm{st}}$` and math-formatted variants, wrapped in `threeparttable`. *(Note: `experiments/ablation_table.tex` remains unedited.)* |
-| **Author/affiliation** | ❌ Unresolved | `\todo{}` stub at `paper.tex` line 91 (plus `pdfauthor` at line 51). Needs user decision before submission. |
-| **Git — local** | ✅ Clean (Session 40) | `a537910` clean and pushed; supervisor living-doc update follows immediately after. |
-| **Git — remote** | ✅ `a537910` synced | `origin/main` matched `a537910` prior to supervisor living-doc commit. |
+| **`paper.tex`** | ✅ **Overleaf-ready (static check)** | Session 41 (`1865c09`) fixed typo at line 789–790, `tab:alpha` (`rrrrrr`) and `tab:adaptive` (`lrrrr`) column specs, and removed redundant `caption=/label={lst:pipeline}` in Figure 1. Zero `../` refs, zero column mismatches across all 11 tables. Awaits live Overleaf compile. |
+| **`docs/paper_table.tex`** | ✅ **Overleaf-ready (static check)** | 10-column spec updated to `{llllrrrrrr}` (4 text + 6 numeric right-aligned). Zero errors. |
+| **`docs/ablation_table.tex`** | ✅ **Overleaf-ready (static check)** | `{llrrrr}` matches all rows; zero errors. |
+| **Author/affiliation** | ⏸️ Intentionally stubbed | `\todo{...}` at `paper.tex` line 91 & `pdfauthor` at line 50 preserved per user decision (to be updated after Overleaf compilation). |
+| **Git — local** | ✅ Clean (Session 41) | `1865c09` pushed; supervisor living-doc update follows immediately after. |
+| **Git — remote** | ✅ `1865c09` synced | `origin/main` matched `1865c09` prior to supervisor living-doc commit. |
 
 ### Open Tasks Before arXiv/Submission (Prioritized)
 
-1. ~~**Resolve Session 39 regressions & LaTeX compilation blockers (Session 40)**~~ ✅ Done (`a537910`), verified clean by static brace/dollar/underscore/ref/bib scans.
-2. **Pre-Overleaf polish + sync push (Session 41):**
-   - Push supervisor living-doc updates to `origin/main`.
-   - Fix minor typo `"before the model seen"` → `"before the model had seen"` (`paper.tex` line 790), remove extra unused column specs in `tab:alpha` (`paper.tex` line 505) and `docs/paper_table.tex` line 7, and remove redundant `caption=`/`label={lst:pipeline}` inside `figure` (`paper.tex` lines 305–306).
-   - Verify the 4-file Overleaf manifest (`docs/paper.tex`, `docs/paper_table.tex`, `docs/ablation_table.tex`, `docs/references.bib`) and push cleanly.
-3. **Live Overleaf compilation check (user upload after Session 41, or Session 42 log review):** Upload the 4 `docs/` files to Overleaf (`pdflatex` + `bibtex`), review compiler log/warnings and rendered PDF layout.
-4. **Author/affiliation resolution (deferred by user until after Overleaf compilation):** Replace `\todo{...}` stub (`paper.tex` lines 91–94) and `\hypersetup` `pdfauthor` (line 51) before final arXiv submission.
+1. ~~**Resolve Session 39 regressions & LaTeX compilation blockers (Session 40)**~~ ✅ Done (`a537910`).
+2. ~~**Pre-Overleaf polish + sync push (Session 41)**~~ ✅ Done (`1865c09`), verified clean across the 4-file Overleaf bundle (`docs/paper.tex`, `docs/paper_table.tex`, `docs/ablation_table.tex`, `docs/references.bib`).
+3. **Live Overleaf compilation check (next action — user upload):** Upload the 4 `docs/` files to Overleaf (`pdfLaTeX` + `bibtex`), capture compiler log/warnings (check `tab:pacm_results` / `tab:trap_obs` width or `\hbox` overflows and `abbrvnat.bst` output) and rendered PDF layout for Session 42 cleanup.
+4. **Author/affiliation resolution (user-deferred until after Overleaf compilation):** Replace `\todo{...}` stub (`paper.tex` lines 91–94) and `\hypersetup` `pdfauthor` (line 50) before final arXiv submission.
 5. **Minor hygiene backlog (low priority):**
-   - Sync `experiments/paper_table.tex` and `experiments/ablation_table.tex` (or `experiments/generate_paper_tables.py`) so future table generation doesn't revert `$0.00` / `D_tfidf` fixes.
+   - Sync `experiments/generate_paper_tables.py` (line 191 `{lllllrrrrrr}`, `$0.00`, `—`, `D_tfidf`) and `experiments/paper_table.tex` / `experiments/ablation_table.tex` so future table generation matches `docs/`.
    - Check `paper_draft.md` line 372 leftover mention of `paper_table.tex` inside §5.9.2.
 
 ### Decisions Made and Locked
