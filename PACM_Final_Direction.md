@@ -271,9 +271,13 @@ This is the whole remaining project. No more scope decisions after this document
 ### Open Tasks Before arXiv/Submission (Prioritized)
 
 1. ~~**Resolve Session 39 regressions & LaTeX compilation blockers (Session 40)**~~ ✅ Done (`a537910`), verified clean by static brace/dollar/underscore/ref/bib scans.
-2. **Author/affiliation resolution** ← **needs user decision** (real name(s), institution(s), email for `paper.tex` lines 91–94 and `\hypersetup` `pdfauthor` line 51).
-3. **Live LaTeX compilation check (Session 41)** ← **needs user choice: Option A (Overleaf) vs Option B (local MiKTeX)**. Compile `docs/paper.tex` + `docs/references.bib` + `docs/paper_table.tex` + `docs/ablation_table.tex` with `pdflatex` + `bibtex`, inspect compiler warnings/layout (including `tab:alpha` / `tab:pacm_results` extra column specifiers, `lst:pipeline` inside `figure`, and minor prose typo `"before the model seen"` at line 790), and verify rendered PDF.
-4. **Minor hygiene backlog (low priority):**
+2. **Pre-Overleaf polish + sync push (Session 41):**
+   - Push supervisor living-doc updates to `origin/main`.
+   - Fix minor typo `"before the model seen"` → `"before the model had seen"` (`paper.tex` line 790), remove extra unused column specs in `tab:alpha` (`paper.tex` line 505) and `docs/paper_table.tex` line 7, and remove redundant `caption=`/`label={lst:pipeline}` inside `figure` (`paper.tex` lines 305–306).
+   - Verify the 4-file Overleaf manifest (`docs/paper.tex`, `docs/paper_table.tex`, `docs/ablation_table.tex`, `docs/references.bib`) and push cleanly.
+3. **Live Overleaf compilation check (user upload after Session 41, or Session 42 log review):** Upload the 4 `docs/` files to Overleaf (`pdflatex` + `bibtex`), review compiler log/warnings and rendered PDF layout.
+4. **Author/affiliation resolution (deferred by user until after Overleaf compilation):** Replace `\todo{...}` stub (`paper.tex` lines 91–94) and `\hypersetup` `pdfauthor` (line 51) before final arXiv submission.
+5. **Minor hygiene backlog (low priority):**
    - Sync `experiments/paper_table.tex` and `experiments/ablation_table.tex` (or `experiments/generate_paper_tables.py`) so future table generation doesn't revert `$0.00` / `D_tfidf` fixes.
    - Check `paper_draft.md` line 372 leftover mention of `paper_table.tex` inside §5.9.2.
 
@@ -283,3 +287,5 @@ This is the whole remaining project. No more scope decisions after this document
 - AFP CI is **60.3%** (not 60.4%) — corrected and locked in this document and `paper_draft.md`
 - Overthinking Trap D=0.560 and AFP rate not to be compared numerically (overlapping CIs) — `§5.9.5`
 - Do not pool Session 23 (n=5) + Session 24 (n=10) data — `§2.5`
+- **Compilation target (user decision 2026-12-01):** Option A (**Overleaf**) — no local MiKTeX install.
+- **Author/affiliation (user decision 2026-12-01):** Keep `\todo{}` stub during Overleaf compilation; user will populate author/affiliation afterward.
