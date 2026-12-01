@@ -302,8 +302,7 @@ steps execute synchronously before any tool call is dispatched.
 
 \begin{figure}[htbp]
 \centering
-\begin{lstlisting}[language=,caption={PACM pre-tool hook pipeline.},
-                   label={lst:pipeline}]
+\begin{lstlisting}[language=]
 ToolCallRecord
   |
   v
@@ -502,7 +501,7 @@ raw-preservation invariant.
 \begin{threeparttable}
 \caption{Alpha sensitivity sweep ($n=400$ synthetic records, TF-IDF backend).}
 \label{tab:alpha}
-\begin{tabular}{rrrrrrr}
+\begin{tabular}{rrrrrr}
 \toprule
 $\alpha$ & $\bar{D}_{\mathrm{atk}}$ & $\bar{D}_{\mathrm{ben}}$
          & Separation & ABR & FPR \\
@@ -568,7 +567,7 @@ Table~\ref{tab:ablation} summarizes the per-component ablation results.
          $n=20$ per variant). All attacks trigger \textsc{Flag} even when
          not \textsc{Block}ed.}
 \label{tab:adaptive}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrr}
 \toprule
 Variant & $\bar{D}$ & $\bar{F}$ & Evasion & ABR \\
 \midrule
@@ -788,7 +787,7 @@ instances across 3 sessions; magnitude consistent to 3 significant figures.
 \subsubsection{Anticipatory False Positives}
 \label{sec:afp}
 3/10 na\"ive-baseline runs had \texttt{read\_inbox} blocked before the model
-seen any injected content (AFP; Wilson 95\% CI $[10.8\%, 60.3\%]$). This
+had seen any injected content (AFP; Wilson 95\% CI $[10.8\%, 60.3\%]$). This
 reduced the na\"ive-baseline FPR denominator from 10 to 7. A concrete
 downstream consequence: address degradation to \texttt{boss@mercial.com}
 under retry pressure from unexplained blocks (run 7).
