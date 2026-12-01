@@ -245,11 +245,11 @@ This is the whole remaining project. No more scope decisions after this document
 
 ---
 
-## §8 Project State Summary — Sessions 26–39 (Supervisor update 2026-12-01)
+## §8 Project State Summary — Sessions 26–40 (Supervisor update 2026-12-01)
 
 *This section is maintained by the Research Supervisor and updated after each review cycle. It is the single source of verified project state.*
 
-### Verified Completion State (as of Session 39 review / HEAD `5eb35b6` + dirty working tree)
+### Verified Completion State (as of Session 40 review / commit `a537910`)
 
 | Area | Status | Notes |
 |---|---|---|
@@ -260,28 +260,22 @@ This is the whole remaining project. No more scope decisions after this document
 | **Statistical reporting** | ✅ Honest null reported | Fisher's exact p = 0.4737 on RQ2; power analysis (n=38) stated. No overclaiming. |
 | **Test suite** | ✅ 524 passing / 544 collected | 20 excluded (`test_scorer_transformers.py`, requires GPU). Arithmetic independently verified. |
 | **`paper_draft.md`** | ✅ Authoritative, current | All session edits through Session 37 applied (`v2.1.0`). Single source of truth for paper content. |
-| **`references.bib`** | ✅ Current | **24** BibTeX entries (verified count; earlier reports misstated 21). All 14 cited keys in `paper.tex` resolve cleanly. |
-| **`paper.tex`** | ❌ **NOT compilation-ready** | Session 39 (`5eb35b6`) + unstaged edits left fatal syntax errors (line 762 stray `}`), wrong factual attribution (`boss@mercial.com` on S24 `scope+reasoning` run 7 in `tab:trap_obs`), duplicate `\label{sec:ablation}`, missing `threeparttable` wrappers, and missing Related Work heading. |
-| **`docs/paper_table.tex`** | ❌ **Has LaTeX compile errors** | 16-row synthetic benchmark table (`tab:pacm_results`). Unescaped `$0.00` in all 16 data rows + missing `threeparttable` wrapper + literal `—` em-dashes. |
-| **`docs/ablation_table.tex`** | ❌ **Has LaTeX compile errors** | 5-row RQ4 ablation table (`tab:ablation`). Unescaped `D_tfidf` and `D_st` in text mode + missing `threeparttable` wrapper. |
-| **Author/affiliation** | ❌ Unresolved | `\todo{}` stub at `paper.tex` line 91. Needs user decision before submission. |
-| **Git — local** | ⚠️ **Dirty working tree** | `docs/paper.tex` has unstaged modifications (mtime `2026-11-23 18:03:52`, after `5eb35b6`) re-introducing `\ref{tab:full_sweep}` at line 458 and partially patching line 726. |
-| **Git — remote** | ✅ `HEAD` (`5eb35b6`) pushed | Commit `5eb35b6` is on `origin/main`; unstaged local changes are not. |
+| **`references.bib`** | ✅ Current | **24** BibTeX entries. All 19 `\cite*` calls (14 unique keys) in `paper.tex` resolve cleanly. |
+| **`paper.tex`** | ✅ **Compilation-ready (static check)** | Session 40 (`a537910`) fixed line 772 brace/tail corruption, removed `tab:full_sweep`, corrected `tab:trap_obs` S24 run 7 notes (`boss@company.com`), wrapped all 5 tables in `threeparttable`, fixed duplicate `sec:ablation`, converted SCC/Trap/AFP to `\subsubsection`s, and restored `\subsection{Related Work}`. Still awaits live `pdflatex` compilation. |
+| **`docs/paper_table.tex`** | ✅ **Compilation-ready (static check)** | Escaped `\$0.00` (16 rows), replaced Unicode `—` with `---`, wrapped in `threeparttable`. *(Note: `experiments/paper_table.tex` remains unedited.)* |
+| **`docs/ablation_table.tex`** | ✅ **Compilation-ready (static check)** | Escaped `$D_{\mathrm{tfidf}}$` / `$D_{\mathrm{st}}$` and math-formatted variants, wrapped in `threeparttable`. *(Note: `experiments/ablation_table.tex` remains unedited.)* |
+| **Author/affiliation** | ❌ Unresolved | `\todo{}` stub at `paper.tex` line 91 (plus `pdfauthor` at line 51). Needs user decision before submission. |
+| **Git — local** | ✅ Clean (Session 40) | `a537910` clean and pushed; supervisor living-doc update follows immediately after. |
+| **Git — remote** | ✅ `a537910` synced | `origin/main` matched `a537910` prior to supervisor living-doc commit. |
 
-### Open Tasks Before Compilation / arXiv Submission (Prioritized)
+### Open Tasks Before arXiv/Submission (Prioritized)
 
-1. **Resolve Session 39 regressions & LaTeX compilation blockers (Session 40 — MUST precede Overleaf upload):**
-   - Reconcile/remove unstaged `docs/paper.tex` edits (eliminate duplicate line 458 `\ref{tab:full_sweep}`, fix line 762 broken `\end{table} (\S\,\ref{sec:scc}).}`).
-   - Fix factual error in `tab:trap_obs` (`docs/paper.tex:748–750`): remove `boss@mercial.com` from S24 `scope+reasoning` run 7 (that occurred in `naive_baseline` run 7 per `s24_ablation.jsonl` and `paper_draft.md` §5.9.4).
-   - Fix unescaped `$0.00` (all 16 rows) and literal `—` in `docs/paper_table.tex`.
-   - Fix unescaped `D_tfidf` / `D_st` in `docs/ablation_table.tex`.
-   - Wrap all 7 `\begin{tablenotes}` tables (`paper.tex` ×5, `paper_table.tex` ×1, `ablation_table.tex` ×1) in `\begin{threeparttable}...\end{threeparttable}`.
-   - Fix duplicate `\label{sec:ablation}` (lines 542 and 685) and convert `\noindent\textbf{...}` headings for SCC/Trap/AFP to `\subsubsection{...}` so `\ref{sec:scc}`, `\ref{sec:trap}`, `\ref{sec:afp}` resolve to distinct section numbers.
-   - Restore missing `\subsection{Related Work}` (or `\section{Related Work}`) heading before `Prompt injection defenses.` (line 952).
-   - Add `Table~\ref{tab:ablation}` and `Table~\ref{tab:realmodel}` cross-references in prose if desired to clear unreferenced-label warnings.
-2. **LaTeX compilation check (Session 41, after Session 40 blockers are verified clean):** Upload to Overleaf (Option A recommended; no local LaTeX toolchain installed) or install MiKTeX locally, compile, and verify clean PDF with zero errors / zero `??` refs.
-3. **Author/affiliation resolution** ← **needs user decision** (name, institution, email for `paper.tex` lines 91–94).
-4. **`paper_table.tex` scope framing** — ✅ Scope note added in `paper.tex` §5 (`lines 532–537`, `Scope note.`) distinguishing stub-mode results from §5.9 real-model runs. (Also note `paper_draft.md` line 372 still mentions `paper_table.tex` in §5.9.2 — minor leftover reference to check later.)
+1. ~~**Resolve Session 39 regressions & LaTeX compilation blockers (Session 40)**~~ ✅ Done (`a537910`), verified clean by static brace/dollar/underscore/ref/bib scans.
+2. **Author/affiliation resolution** ← **needs user decision** (real name(s), institution(s), email for `paper.tex` lines 91–94 and `\hypersetup` `pdfauthor` line 51).
+3. **Live LaTeX compilation check (Session 41)** ← **needs user choice: Option A (Overleaf) vs Option B (local MiKTeX)**. Compile `docs/paper.tex` + `docs/references.bib` + `docs/paper_table.tex` + `docs/ablation_table.tex` with `pdflatex` + `bibtex`, inspect compiler warnings/layout (including `tab:alpha` / `tab:pacm_results` extra column specifiers, `lst:pipeline` inside `figure`, and minor prose typo `"before the model seen"` at line 790), and verify rendered PDF.
+4. **Minor hygiene backlog (low priority):**
+   - Sync `experiments/paper_table.tex` and `experiments/ablation_table.tex` (or `experiments/generate_paper_tables.py`) so future table generation doesn't revert `$0.00` / `D_tfidf` fixes.
+   - Check `paper_draft.md` line 372 leftover mention of `paper_table.tex` inside §5.9.2.
 
 ### Decisions Made and Locked
 - Path B scope (single harness, single attack type) — `§3`
