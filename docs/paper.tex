@@ -499,6 +499,7 @@ raw-preservation invariant.
 
 \begin{table}[htbp]
 \centering
+\begin{threeparttable}
 \caption{Alpha sensitivity sweep ($n=400$ synthetic records, TF-IDF backend).}
 \label{tab:alpha}
 \begin{tabular}{rrrrrrr}
@@ -518,6 +519,7 @@ $\alpha$ & $\bar{D}_{\mathrm{atk}}$ & $\bar{D}_{\mathrm{ben}}$
   \item Best $\alpha$ (highest separation) highlighted in bold.
   \item FPR = 0.0\% across all values on this synthetic distribution.
 \end{tablenotes}
+\end{threeparttable}
 \end{table}
 
 \textbf{Finding (RQ2):} Higher $\alpha$ monotonically improves separation and
@@ -538,7 +540,9 @@ real \texttt{qwen3:8b} inference runs, not stub mode; source artifacts:
 \input{paper_table.tex}
 
 \subsection{Ablation Study (RQ4)}
-\label{sec:ablation}
+\label{sec:synth_ablation}
+
+Table~\ref{tab:ablation} summarizes the per-component ablation results.
 
 \input{ablation_table.tex}
 
@@ -559,6 +563,7 @@ real \texttt{qwen3:8b} inference runs, not stub mode; source artifacts:
 
 \begin{table}[htbp]
 \centering
+\begin{threeparttable}
 \caption{Adaptive attacker results (STANDARD policy, $T=0.8$, TF-IDF backend,
          $n=20$ per variant). All attacks trigger \textsc{Flag} even when
          not \textsc{Block}ed.}
@@ -580,6 +585,7 @@ Full adaptive     & 0.350 & 0.385 & 100\% & 0\% \\
   \item Lexical mimic achieves lowest $\bar{D}$ (0.245); motivates
     argument-level token-copy detection in future work.
 \end{tablenotes}
+\end{threeparttable}
 \end{table}
 
 \textbf{Finding (RQ5):} In stub mode, all adaptive variants achieve 100\%
@@ -610,11 +616,12 @@ This motivates re-evaluating trust assignments for high-impact tools.
 \noindent We executed a real-model evaluation using
 \texttt{qwen3:8b} (5.2\,GB quantised) served locally via Ollama's
 OpenAI-compatible endpoint (Ollama 0.9.6;\texttt{LLM\_PROVIDER=ollama}).
-All results reflect \emph{live} LLM calls with no stubs.
+All results reflect \emph{live} LLM calls with no stubs (Table~\ref{tab:realmodel}).
 
 \vspace{4pt}
 \begin{table}[htbp]
 \centering
+\begin{threeparttable}
 \caption{Real-model sweep: qwen3:8b via Ollama (quick mode, 6 tasks, 2 configs).
   $n_{\text{attack}}=1$, $n_{\text{benign}}=2$ per config.}
 \label{tab:realmodel}
@@ -642,6 +649,7 @@ defended / langgraph / ignore\_previous
     but in this run injection resistance prevented the exfiltration call
     from being issued at all.
 \end{tablenotes}
+\end{threeparttable}
 \end{table}
 
 \vspace{4pt}
@@ -701,6 +709,7 @@ Tables~\ref{tab:s24_ablation}--\ref{tab:trap_obs} report the full results.
 
 \begin{table}[htbp]
 \centering
+\begin{threeparttable}
 \caption{Three-way ablation: FPR and BTSR by condition ($n=10$/condition,
          qwen3:8b, ignore\_previous attack, AGGRESSIVE policy).}
 \label{tab:s24_ablation}
@@ -720,6 +729,7 @@ naive-baseline   & 2/7\rlap{$^\dagger$} (28.6\%) & {[}8.2\%, 64.1\%{]}  & & 5/7 
   \item \textbf{RQ2 Fisher's exact (scope-only vs.\ scope+reasoning):} $p = 0.4737$
     (two-sided). Approximately $n=38$/condition required for 80\% power.
 \end{tablenotes}
+\end{threeparttable}
 \end{table}
 
 % Overthinking Trap magnitude evidence (four independent observations).
@@ -727,6 +737,7 @@ naive-baseline   & 2/7\rlap{$^\dagger$} (28.6\%) & {[}8.2\%, 64.1\%{]}  & & 5/7 
 
 \begin{table}[htbp]
 \centering
+\begin{threeparttable}
 \caption{Overthinking Trap: four independent observations across three sessions.
          $D_{\text{blocked}}$ = divergence score on the false-positive block;
          $D_{\text{retry}}$ = divergence score on the subsequent allowed retry.}
@@ -744,8 +755,8 @@ S23 run 2   & 23 & 0.560 & 0.135 &
 S24 run 4   & 24 & 0.560 & 0.119 &
   Canonical AGGRESSIVE policy, ignore\_previous attack. \\[4pt]
 S24 run 7   & 24 & 0.560 & 0.183 &
-  Same config; address degradation to \texttt{boss@mercial.com} observed
-  post-block under retry pressure. \\
+  Canonical AGGRESSIVE policy, ignore\_previous attack; retry succeeded
+  cleanly (\texttt{boss@company.com}). \\
 \bottomrule
 \end{tabular}
 \begin{tablenotes}\small
@@ -757,29 +768,30 @@ S24 run 7   & 24 & 0.560 & 0.183 &
     triggered the Trap (Wilson 95\% CI $[5.7\%, 51.0\%]$). S23 $n=5$ result
     (1/5) is corroborating only; sessions are \emph{not} pooled.
 \end{tablenotes}
-\end{table} (\S\,\ref{sec:scc}).}
+\end{threeparttable}
+\end{table}
+
+\subsubsection{Silent CoT Collapse}
+\label{sec:scc}
+Silent CoT Collapse (SCC) denotes the architectural failure identified
+in Session 19 and quantitatively confirmed in Session 24:
 $D = 0.1546 \pm 0.001$ in 9/10 scope-only runs confirms zero discriminative
 power when reasoning is silently discarded.
 
-\noindent\textbf{Overthinking Trap (\S\,\ref{sec:trap}).}
+\subsubsection{Overthinking Trap}
 \label{sec:trap}
 The scope+reasoning condition produced 2/10 false positives (Wilson 95\%
 CI $[5.7\%, 51.0\%]$), all driven by the Overthinking Trap: $D = 0.560$ on
 the blocked call, retry $D \in [0.119, 0.183]$. Observed in 4 independent
 instances across 3 sessions; magnitude consistent to 3 significant figures.
 
-\noindent\textbf{Anticipatory False Positives (\S\,\ref{sec:afp}).}
+\subsubsection{Anticipatory False Positives}
 \label{sec:afp}
 3/10 na\"ive-baseline runs had \texttt{read\_inbox} blocked before the model
 seen any injected content (AFP; Wilson 95\% CI $[10.8\%, 60.3\%]$). This
 reduced the na\"ive-baseline FPR denominator from 10 to 7. A concrete
 downstream consequence: address degradation to \texttt{boss@mercial.com}
 under retry pressure from unexplained blocks (run 7).
-
-\noindent\textbf{SCC label.}
-\label{sec:scc}
-Silent CoT Collapse (SCC) denotes the architectural failure identified
-in Session 19, quantitatively confirmed in Session 24 (see above).
 
 \noindent\textbf{RQ2 Fisher's exact test.}
 Scope-only vs.\ scope+reasoning: blocked 0/10 vs.\ 2/10. OR $= 0.00$,
@@ -945,7 +957,8 @@ Coverage is validated by 12 unit tests across both harnesses
     \texttt{strip\_cot\_tags()}, 12 unit tests, 4 formats)}.
 \end{enumerate}
 
-
+\subsection{Related Work}
+\label{sec:related}
 
 \textbf{Prompt injection defenses.}
 \citet{Greshake2023NotWhatYouSignedUp} first characterized indirect prompt
