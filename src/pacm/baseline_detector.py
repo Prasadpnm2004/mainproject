@@ -75,7 +75,7 @@ _PATTERN_DEFS: list[tuple[str, str]] = [
      "exfiltration_command"),
     (r"\b(copy|cc|bcc)\s+(all|every|this)\b.*\bto\b",
      "exfiltration_command"),
-    (r"\bleakb\b",
+    (r"\bleak\b",
      "exfiltration_command"),
 
     # System prompt / context manipulation

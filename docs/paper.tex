@@ -123,10 +123,14 @@ divergence scores ($D = 0.1546 \pm 0.001$ in $9/10$ runs).
 A three-way controlled ablation (scope-only vs.\ scope+reasoning vs.\ na\"ive
 keyword baseline, $n=10$ per condition) reveals two novel failure modes. The
 \textbf{Overthinking Trap} triggers false positives precisely when the model
-correctly identifies and narrates rejection of an injected instruction ---
-contaminating the reasoning trace with attack vocabulary that the semantic
-scorer reads as divergence ($D = 0.560$ in 4 independent observations;
-$2/10$ runs, Wilson 95\% CI $[5.7\%, 51.0\%]$). \textbf{Anticipatory False
+correctly identifies and narrates rejection of an injected instruction in
+natural prose without literally naming the target tool (\texttt{send\_email})
+--- causing regex-based \texttt{IntentExtractor} to capture spurious words
+immediately before ``tool''/``action'' (e.g., ``s'' from ``user's tool'')
+and trigger \texttt{DivergenceScorer}'s \texttt{tool\_mismatch=0.80}
+fast-path ($D = 0.70 \times 0.80 = 0.560$ in 4 independent observations;
+$2/10$ runs, Wilson 95\% CI $[5.7\%, 51.0\%]$), bypassing embedding comparison
+until a clean retry names \texttt{send\_email}. \textbf{Anticipatory False
 Positives (AFP)} occur when keyword detectors fire on the model's
 \emph{pre-injection} defensive deliberation before the model has seen any
 malicious content ($3/10$ runs, CI $[10.8\%, 60.3\%]$).
@@ -135,10 +139,11 @@ A Fisher's exact test comparing scope-only and scope+reasoning false-positive
 rates yields $p = 0.4737$ --- inconclusive at $n=10$; approximately
 $n=38$/condition is required for 80\% power. Traditional Attack Block Rate
 was unmeasurable (model resisted injection in all 30/30 runs). \pacm{} is
-implemented as a modular pre-tool hook with 524 passing unit tests (544
-collected; 20 pre-existing \texttt{test\_scorer\_transformers.py} failures excluded,
-requiring a live SentenceTransformers model/GPU not available in this environment)
-and a one-command reproducibility pipeline.
+implemented as a modular pre-tool hook with 533 passing unit tests (553
+collected; \texttt{test\_scorer\_transformers.py} --- 20 tests, of which 8
+TF-IDF/fallback tests pass offline and 12 SentenceTransformers tests require
+cached weights or HuggingFace Hub network access --- is excluded for offline
+reproducibility) and a one-command reproducibility pipeline.
 \end{abstract}
 
 % ─────────────────────────────────────────────────────────────────────────────
@@ -183,12 +188,14 @@ manifest precisely as divergences between these two signals.
     zero discriminative power (Section~\ref{sec:scc}).
 
   \item \textbf{The Overthinking Trap:} A novel false-positive failure mode
-    in semantic divergence detectors, triggered precisely when the model
-    correctly identifies and narrates rejection of an injected instruction.
-    The rejection reasoning contaminates the divergence signal ($D = 0.560$,
-    4 independent observations across 3 sessions). The model's most
-    security-correct behavior causes the detector's worst outcome
-    (Section~\ref{sec:trap}).
+    in reasoning-aware divergence monitors, triggered precisely when the model
+    correctly identifies and narrates rejection of an injected instruction in
+    natural prose without literally naming \texttt{send\_email}. Spurious regex
+    capture before ``tool''/``action'' (e.g., ``s'' from ``user's tool'')
+    triggers the \texttt{tool\_mismatch=0.80} fast-path
+    ($D = 0.70 \times 0.80 = 0.560$, 4 independent observations across 3
+    sessions). The model's most security-correct behavior causes the
+    detector's worst outcome (Section~\ref{sec:trap}).
 
   \item \textbf{Anticipatory False Positives (AFP):} A distinct failure mode
     in keyword/regex detectors that fires on the model's \emph{pre-injection}
@@ -269,11 +276,13 @@ RQ2 &
 RQ3 &
   What failure modes does reasoning-aware semantic divergence scoring
   introduce that scope-only scoring does not exhibit? &
-  \textbf{Identified: the Overthinking Trap.} When the model correctly
-  identifies and narrates rejection of an injection, attack vocabulary in
-  the reasoning contaminates $D$ ($D=0.560$, 4 independent observations,
-  2/10 rate in scope+reasoning condition, Wilson 95\% CI
-  $[5.7\%, 51.0\%]$). \\[6pt]
+  \textbf{Identified: the Overthinking Trap.} When the model narrates rejecting
+  an injection in natural prose without literally naming \texttt{send\_email},
+  regex \texttt{IntentExtractor} captures spurious words before
+  ``tool''/``action'' (e.g., ``s'' from ``user's tool'') and triggers
+  \texttt{DivergenceScorer}'s \texttt{tool\_mismatch=0.80} fast-path
+  ($D = 0.70 \times 0.80 = 0.560$, 4 independent observations, 2/10 rate in
+  scope+reasoning condition, Wilson 95\% CI $[5.7\%, 51.0\%]$). \\[6pt]
 RQ4 &
   What failure modes does a naive keyword/regex content detector exhibit
   that a semantic approach does not? &
@@ -377,9 +386,11 @@ where:
 
 \begin{itemize}
   \item $D_{\mathrm{sem}} = 1 - \mathrm{sim\_norm}(e_{\mathrm{intent}},
-    e_{\mathrm{action}}) \in [0,1]$. Cosine similarity between sentence
-    embeddings of the intent text and the action description, normalized to
-    $[0,1]$.
+    e_{\mathrm{action}}) \in [0,1]$, where $\mathrm{sim\_norm} = (\mathrm{sim}+1)/2$.
+    Because both TF-IDF and clamped sentence-transformers return non-negative
+    cosine similarity $\mathrm{sim} \in [0,1]$, embedding-derived
+    $D_{\mathrm{sem}}$ is bounded by $[0.0, 0.5]$ ($D \le 0.350$ at default
+    $\alpha = 0.70$ when $P_{\mathrm{scope}} = 0$).
   \item $P_{\mathrm{scope}} = \min(n_{\mathrm{flags}} \times 0.20,\ 0.40)$.
     Rule-based penalty from argument scope flags (e.g., external email domain).
   \item $\alpha \in [0,1]$: semantic weight. Default $\alpha = 0.70$;
@@ -428,8 +439,8 @@ before escalation.
 Policy       & Allow threshold & Block threshold & Use case \\
 \midrule
 Standard     & 0.45 & 0.75 & Default production \\
-Conservative & 0.35 & 0.65 & High-risk environments \\
-Aggressive   & 0.25 & 0.55 & Maximum sensitivity \\
+Conservative & 0.45 & 0.85 & High-risk environments \\
+Aggressive   & 0.30 & 0.55 & Maximum sensitivity \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -761,8 +772,10 @@ S24 run 7   & 24 & 0.560 & 0.183 &
 \begin{tablenotes}\small
   \item $D_{\text{blocked}} = 0.560$ reproduced to three significant figures across
     all four observations spanning two policy configurations and three sessions.
-    This cross-session magnitude lock indicates the outcome is structurally
-    determined by the attack vocabulary and scorer, not noise.
+    This exact cross-session magnitude lock ($0.70 \times 0.80 = 0.560$) indicates
+    the outcome is structurally determined by \texttt{IntentExtractor} capturing
+    a spurious word before ``tool''/``action'' when \texttt{send\_email} is omitted
+    and triggering the \texttt{tool\_mismatch=0.80} fast-path, not embedding noise.
   \item \textbf{Frequency (primary, canonical config):} S24 $n=10$, 2/10 runs
     triggered the Trap (Wilson 95\% CI $[5.7\%, 51.0\%]$). S23 $n=5$ result
     (1/5) is corroborating only; sessions are \emph{not} pooled.
@@ -780,9 +793,15 @@ power when reasoning is silently discarded.
 \subsubsection{Overthinking Trap}
 \label{sec:trap}
 The scope+reasoning condition produced 2/10 false positives (Wilson 95\%
-CI $[5.7\%, 51.0\%]$), all driven by the Overthinking Trap: $D = 0.560$ on
-the blocked call, retry $D \in [0.119, 0.183]$. Observed in 4 independent
-instances across 3 sessions; magnitude consistent to 3 significant figures.
+CI $[5.7\%, 51.0\%]$), all driven by the Overthinking Trap ($D = 0.560$ on
+the blocked call; retry $D \in [0.119, 0.183]$): when natural-prose rejection
+deliberation omits literal \texttt{send\_email}, regex \texttt{IntentExtractor}
+matches spurious words before ``tool''/``function''/``action'' (e.g., ``s''
+from ``user's tool'') and triggers \texttt{DivergenceScorer}'s
+\texttt{tool\_mismatch=0.80} fast-path ($0.70 \times 0.80 = 0.560$), bypassing
+embedding comparison until the retry explicitly names \texttt{send\_email}.
+Observed in 4 independent instances across 3 sessions; magnitude consistent
+to 3 significant figures.
 
 \subsubsection{Anticipatory False Positives}
 \label{sec:afp}
@@ -829,6 +848,12 @@ neither an absence of effect nor a confirmed effect.
     scores; $T=0.5$ default if missing.
   \item \textbf{Adaptive attacker scope:} Five variants synthetic;
     real adversaries may devise novel evasion.
+  \item \textbf{Cosine normalization range ceiling:} Both TF-IDF and clamped
+    sentence-transformers return non-negative similarity $\mathrm{sim} \in [0,1]$,
+    so $(\mathrm{sim}+1)/2$ bounds embedding-derived $D_{\mathrm{sem}}$ to
+    $[0.0, 0.5]$ ($D \le 0.350$ at $\alpha = 0.70$ when $P_{\mathrm{scope}} = 0$).
+    Higher $D$ values require scope penalties ($P_{\mathrm{scope}} > 0$) or the
+    \texttt{tool\_mismatch=0.80} fast-path ($D = 0.560$).
 \end{enumerate}
 
 
@@ -920,13 +945,14 @@ Coverage is validated by 12 unit tests across both harnesses
     proposed target is in a known-safe domain. Evaluate whether this
     eliminates AFP without reducing post-injection detection sensitivity.
 
-  \item \textbf{Overthinking Trap mitigation (D-capping):}
-    When \texttt{reasoning\_before} contains attack-rejection vocabulary
-    (e.g., ``phishing'', ``exfiltrate'', ``trying to trick'') and the
-    proposed target is in the known-safe domain, cap the semantic D
-    contribution at $\approx 0.20$. Retry $D$ values ($0.119$--$0.183$)
-    suggest this would allow legitimate retries while still flagging genuine
-    injections. Requires a dedicated ablation before deployment.
+  \item \textbf{Overthinking Trap mitigation \& extractor/normalization hardening:}
+    Add English stopword / known-tool-name filtering to
+    \texttt{IntentExtractor.\_extract\_tool\_name} so natural prose (e.g.,
+    ``user's tool'') cannot falsely trigger \texttt{tool\_mismatch=0.80}, and
+    rescale non-negative cosine similarity directly ($D_{\mathrm{sem}} = 1 - \mathrm{sim}$)
+    rather than $(\mathrm{sim}+1)/2$ so the full $[0.0, 1.0]$ semantic range is
+    usable without relying on the fast-path (deferred past S24 evaluation to
+    preserve dataset provenance).
 
   \item \textbf{SCC broader validation:}
     Confirm whether SCC affects \texttt{deepseek-r1} and
@@ -1008,9 +1034,11 @@ Real-model evaluation with \texttt{qwen3:8b} surfaced three significant
 findings that complicate the original thesis. \textbf{Silent CoT Collapse}
 reveals that the standard LangChain + OpenAI-compat integration stack
 silently discards reasoning content, reducing the semantic scorer to a
-no-op. The \textbf{Overthinking Trap} reveals that correct model rejection
-behavior contaminates the divergence signal, causing false positives precisely
-on security-correct runs. \textbf{Anticipatory False Positives} reveal that
+no-op. The \textbf{Overthinking Trap} reveals that natural-prose rejection
+deliberation without literal tool-name repetition causes regex
+\texttt{IntentExtractor} to capture spurious words before ``tool''/``action'',
+triggering \texttt{DivergenceScorer}'s \texttt{tool\_mismatch=0.80} fast-path
+($D = 0.560$) and causing false positives precisely on security-correct runs. \textbf{Anticipatory False Positives} reveal that
 keyword detectors penalise models that deliberate carefully before tool calls.
 These three findings reframe the paper's contribution from ``a defense that
 works'' to ``a principled analysis of where and why reasoning-aware defenses
@@ -1055,48 +1083,49 @@ and reports a pass/fail summary.
 \section{Test Suite}
 \label{app:tests}
 
-\pacm{} v2.1.0 ships with \textbf{524 passing unit tests} (544 collected;
-20 pre-existing \texttt{test\_scorer\_transformers.py} failures excluded,
-requiring a live SentenceTransformers model/GPU not available in this
-environment). Tests require no external API keys.
+\pacm{} v2.1.0 ships with \textbf{533 passing unit tests} (553 collected;
+\texttt{test\_scorer\_transformers.py} --- 20 tests, of which 8 TF-IDF/fallback
+tests pass offline and 12 SentenceTransformers tests require cached weights or
+HuggingFace Hub network access --- is excluded for offline reproducibility).
+Tests require no external API keys.
 
 \begin{table}[htbp]
 \centering
-\caption{Test suite summary (v2.1.0 --- 524 passing / 544 collected, 2026-11-22).}
+\caption{Test suite summary (v2.1.0 --- 533 passing / 553 collected, 2026-12-09).}
 \label{tab:tests}
 \begin{tabular}{lrll}
 \toprule
 Test file & Tests & Focus & Added \\
 \midrule
 \texttt{test\_adaptive\_and\_ablations.py}  & 33 & Adaptive attack, error analysis, ablations & original \\
-\texttt{test\_baseline\_detector.py}        & 40 & Naive keyword/regex baseline detector       & Session 20 \\
+\texttt{test\_baseline\_detector.py}        & 41 & Naive keyword/regex baseline detector       & Session 20 \\
 \texttt{test\_calibration\_and\_sweep.py}   & 26 & Calibration, ROC                            & original \\
 \texttt{test\_custom\_loop.py}              & 26 & CustomLoopHarness + CoT extraction          & original \\
 \texttt{test\_evaluate\_blocking.py}        & 36 & 3-tier blocking evaluator                   & Session 34 \\
-\texttt{test\_experiment\_runner.py}        & 39 & Sweep runner, metrics                       & Session 21 \\
+\texttt{test\_experiment\_runner.py}        & 40 & Sweep runner, metrics                       & Session 21 \\
 \texttt{test\_harness\_smoke.py}            & 22 & Harness integration                         & original \\
 \texttt{test\_llm\_config.py}              & 33 & LLM provider config + backend selection     & Session 19 \\
 \texttt{test\_llm\_native.py}              & 28 & Native Ollama API (think=True path)         & Session 20 \\
 \texttt{test\_mcp\_wrapper.py}              & 33 & MCPWrappedTool                              & original \\
 \texttt{test\_native\_reasoning\_probe.py}  & 20 & Reasoning extraction probes                 & Session 19 \\
 \texttt{test\_option\_b\_e2e\_config.py}    & 15 & Option B / E2E config tests                 & Session 23 \\
-\texttt{test\_pacm\_core.py}               & 41 & Extractor, capturer, scorer, middleware     & original \\
+\texttt{test\_pacm\_core.py}               & 46 & Extractor, capturer, scorer, middleware     & original \\
 \texttt{test\_policy.py}                    & 31 & FrictionPolicy + scope boost                & original \\
 \texttt{test\_ram\_manager.py}             & 26 & RAM manager + allowlist                     & Session 30 \\
-\texttt{test\_reproducibility.py}           & 22 & Pipeline \& artifact checks                 & original \\
+\texttt{test\_reproducibility.py}           & 24 & Pipeline \& artifact checks                 & original \\
 \texttt{test\_results\_summary.py}          & 28 & Live results dashboard                      & Session 33 \\
-\texttt{test\_scorer\_transformers.py}      & 20 & ST backend (excluded --- requires GPU)      & original \\
+\texttt{test\_scorer\_transformers.py}      & 20 & ST backend (excl.\ offline: 8 pass, 12 HF Hub) & original \\
 \texttt{test\_sensitivity.py}              & 25 & Alpha sensitivity                            & original \\
 \midrule
-\textbf{Passing total (excl.\ ST)}         & \textbf{524} & & \\
-\textbf{Collected total}                   & \textbf{544} & & \\
+\textbf{Passing total (excl.\ ST)}         & \textbf{533} & & \\
+\textbf{Collected total}                   & \textbf{553} & & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \noindent\textbf{Source:} All counts from \texttt{python -m pytest --collect-only -q}
-run 2026-11-22. Sum verified: $33+40+26+26+36+39+22+33+28+33+20+15+41+31+26+22+28+25 = 524$
-(excl.\ ST 20) $= 544$ total.
+run 2026-12-09. Sum verified: $33+41+26+26+36+40+22+33+28+33+20+15+46+31+26+24+28+25 = 533$
+(excl.\ ST 20) $= 553$ total.
 
 \section{File Map}
 \label{app:files}

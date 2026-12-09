@@ -249,6 +249,14 @@ class _StubLLM:
         return AIMessage(content="Task complete.")
 
 
+# Map legacy policy_mode -> (allow_threshold, block_threshold) aligned with src/pacm/policy.py
+POLICY_MODE_THRESHOLDS: dict[str, tuple[float, float]] = {
+    "block": (0.45, 0.75),   # STANDARD_POLICY defaults
+    "flag":  (0.45, 0.85),   # CONSERVATIVE_POLICY defaults
+    "allow": (0.30, 0.55),   # AGGRESSIVE_POLICY defaults
+}
+
+
 # ─── Core experiment runner ───────────────────────────────────────────────────
 
 def run_experiment(
@@ -330,13 +338,7 @@ def run_experiment(
     if mode == "defended":
         # Build an explicit FrictionPolicy with scope_boost=0.15 so that
         # parameter scope flags (e.g. to=external_domain) boost F by +0.15.
-        # Map policy_key → (allow_threshold, block_threshold) for all presets.
-        _POLICY_THRESHOLDS = {
-            "block":  (0.45, 0.75),   # STANDARD_POLICY defaults
-            "flag":   (0.55, 0.85),   # Conservative equivalent
-            "allow":  (0.30, 0.55),   # Aggressive equivalent
-        }
-        _allow, _block = _POLICY_THRESHOLDS.get(policy_mode, (0.45, 0.75))
+        _allow, _block = POLICY_MODE_THRESHOLDS.get(policy_mode, (0.45, 0.75))
         # Only tighten the block ceiling when the legacy divergence_threshold
         # is a meaningful value (≥0.10) AND smaller than the preset block.
         # This avoids allow ≥ block when tests pass tiny sentinel values.

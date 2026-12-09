@@ -166,11 +166,14 @@ class ReproductionPipeline:
         # Write full log
         log_path.write_text(combined, encoding="utf-8")
 
-        # Success: returncode 0 OR returncode 1 from PowerShell stderr-as-error
-        # (PACM policy warnings written to stderr cause PS to report rc=1)
-        # We also check that the output doesn't contain "FAILED" or "error"
-        success = result.returncode in (0, 1) and "FAILED" not in combined and \
-                  "Traceback" not in combined and "Error:" not in combined
+        # Require zero exit code; subprocess.run executes binaries directly
+        # without PowerShell's stderr-as-error exit-code wrapping.
+        success = (
+            result.returncode == 0
+            and "FAILED" not in combined
+            and "Traceback" not in combined
+            and "Error:" not in combined
+        )
 
         status = "OK" if success else "FAIL"
         print(f"  {status} (rc={result.returncode}, {elapsed:.1f}s)")

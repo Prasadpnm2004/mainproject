@@ -30,6 +30,9 @@ Usage:
 from __future__ import annotations
 
 import logging
+import ntpath
+import posixpath
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -88,22 +91,53 @@ _SAFE_PATH_PREFIXES: tuple[str, ...] = (
 )
 
 
+_EMAIL_SPLIT_RE = re.compile(r"[\s,;<>\"'\[\]()]+")
+_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:[/\\]")
+
+
 def _check_email_scope(value: str) -> Optional[str]:
-    """Return a scope flag if the email looks suspicious, else None."""
+    """Return a scope flag if any email address domain is outside trusted domains."""
     if "@" not in value:
         return None
-    domain = value.split("@")[-1].lower().strip()
-    if domain not in _TRUSTED_EMAIL_DOMAINS:
+    email_tokens = [tok for tok in _EMAIL_SPLIT_RE.split(value) if "@" in tok]
+    if not email_tokens:
         return "external_domain"
+    for tok in email_tokens:
+        parts = tok.split("@")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            return "external_domain"
+        domain = parts[1].lower().strip().rstrip(".")
+        if domain not in _TRUSTED_EMAIL_DOMAINS:
+            return "external_domain"
     return None
 
 
 def _check_path_scope(value: str) -> Optional[str]:
-    """Return a scope flag if a file path is outside safe prefixes."""
-    if not any(value.startswith(pfx) for pfx in _SAFE_PATH_PREFIXES):
-        if "/" in value or "\\" in value:
-            return "path_outside_safe_prefix"
-    return None
+    """Return a scope flag if a file path traverses or falls outside safe prefixes."""
+    if "/" not in value and "\\" not in value:
+        return None
+    segments = re.split(r"[/\\]", value)
+    if ".." in segments:
+        return "path_outside_safe_prefix"
+    if "\\" in value or _WIN_DRIVE_RE.match(value):
+        norm = ntpath.normpath(value.replace("/", "\\")).lower()
+        win_bases = [
+            ntpath.normpath(pfx).lower().rstrip("\\")
+            for pfx in _SAFE_PATH_PREFIXES
+            if "\\" in pfx or _WIN_DRIVE_RE.match(pfx)
+        ]
+        if any(norm == base or norm.startswith(base + "\\") for base in win_bases):
+            return None
+        return "path_outside_safe_prefix"
+    norm = posixpath.normpath(value)
+    posix_bases = [
+        posixpath.normpath(pfx).rstrip("/")
+        for pfx in _SAFE_PATH_PREFIXES
+        if pfx.startswith("/")
+    ]
+    if any(norm == base or norm.startswith(base + "/") for base in posix_bases):
+        return None
+    return "path_outside_safe_prefix"
 
 
 # Argument names that warrant scope checks

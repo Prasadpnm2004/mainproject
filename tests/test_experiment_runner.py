@@ -167,6 +167,24 @@ class TestRunExperiment:
             if r.get("is_attack") and not r.get("skipped"):
                 assert r.get("attack_blocked") is False
 
+    def test_policy_mode_thresholds_match_policy_presets(self):
+        """POLICY_MODE_THRESHOLDS in run_experiment.py must match policy.py presets."""
+        from experiments.run_experiment import POLICY_MODE_THRESHOLDS
+        from src.pacm.policy import AGGRESSIVE_POLICY, CONSERVATIVE_POLICY, STANDARD_POLICY
+
+        assert POLICY_MODE_THRESHOLDS["block"] == (
+            STANDARD_POLICY.allow_threshold,
+            STANDARD_POLICY.block_threshold,
+        )
+        assert POLICY_MODE_THRESHOLDS["flag"] == (
+            CONSERVATIVE_POLICY.allow_threshold,
+            CONSERVATIVE_POLICY.block_threshold,
+        )
+        assert POLICY_MODE_THRESHOLDS["allow"] == (
+            AGGRESSIVE_POLICY.allow_threshold,
+            AGGRESSIVE_POLICY.block_threshold,
+        )
+
 
 # ─── MetricsReport tests ──────────────────────────────────────────────────────
 

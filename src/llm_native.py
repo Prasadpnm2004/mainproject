@@ -45,13 +45,13 @@ Compatibility:
       level; they don't inspect the LLM object's internal call mechanism).
     - PACM middleware (PACMMiddleware) receives ToolCallRecord with populated
       reasoning_before — the key end-to-end fix.
+    - bind_tools(tools) returns a bound NativeOllamaLLM instance storing tool
+      schemas in self._tools_json (Ollama native format), forwarded on invoke().
 
 Limitations / Known Issues (to address in Session 22):
     - Does not implement streaming (stream=False always).
     - Does not support batching (ainvoke batches fall back to sequential).
     - Temperature, max_tokens, and other model options not yet wired through.
-    - bind_tools() is a no-op — tools are re-bound at call time via the
-      tools= parameter to harness constructor (stored in self._tools).
 """
 from __future__ import annotations
 

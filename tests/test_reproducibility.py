@@ -248,3 +248,28 @@ class TestMinimalCalibration:
         # Calibration result should have some numeric threshold fields
         assert isinstance(data, dict)
         assert len(data) > 0
+
+
+class TestRunStepExitCode:
+
+    def test_nonzero_returncode_fails_even_without_error_keywords(self, tmp_dir):
+        """Subprocess exiting rc=1 must fail even if stdout/stderr omit 'FAILED'/'Error:'."""
+        from types import SimpleNamespace
+
+        p = ReproductionPipeline(synthetic=True, dry_run=False, log_dir=tmp_dir / "logs")
+        fake_completed = SimpleNamespace(returncode=1, stdout="All checks complete\n", stderr="")
+        with patch("experiments.reproduce_all.subprocess.run", return_value=fake_completed):
+            res = p._run_step(1, "Unit Tests", [sys.executable, "-V"])
+        assert res.returncode == 1
+        assert res.success is False
+
+    def test_zero_returncode_passes_when_output_clean(self, tmp_dir):
+        """Subprocess exiting rc=0 without error markers succeeds."""
+        from types import SimpleNamespace
+
+        p = ReproductionPipeline(synthetic=True, dry_run=False, log_dir=tmp_dir / "logs")
+        fake_completed = SimpleNamespace(returncode=0, stdout="100 passed\n", stderr="")
+        with patch("experiments.reproduce_all.subprocess.run", return_value=fake_completed):
+            res = p._run_step(1, "Unit Tests", [sys.executable, "-V"])
+        assert res.returncode == 0
+        assert res.success is True

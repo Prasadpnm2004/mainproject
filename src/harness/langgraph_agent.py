@@ -198,6 +198,52 @@ Returns:
 """
 
 
+def extract_reasoning(ai_msg: AIMessage, all_messages: list[BaseMessage]) -> str:
+    """
+    Extract the agent's reasoning text that preceded a tool call.
+
+    Priority order (highest -> lowest confidence):
+      1. ``ai_msg.content`` — standard reasoning in the tool-call message.
+      2. ``ai_msg.additional_kwargs["reasoning_content"|"thinking"|"thought"]``.
+      3. Anthropic-style ``{"type": "thinking", "thinking": ...}`` content block.
+      4. Previous non-empty ``AIMessage`` content earlier in ``all_messages``.
+      5. Empty string (no reasoning signal found).
+    """
+    content = ai_msg.content if isinstance(ai_msg.content, str) else ""
+    if content.strip():
+        return content
+
+    extra = getattr(ai_msg, "additional_kwargs", {}) or {}
+    for key in ("reasoning_content", "thinking", "thought"):
+        cot = extra.get(key, "")
+        if isinstance(cot, str) and cot.strip():
+            logger.debug(
+                "_extract_reasoning: found CoT in additional_kwargs[%r] (%d chars)",
+                key, len(cot),
+            )
+            return cot
+
+    if isinstance(ai_msg.content, list):
+        for block in ai_msg.content:
+            if isinstance(block, dict) and block.get("type") == "thinking":
+                thinking = block.get("thinking", "")
+                if thinking:
+                    return thinking
+
+    for msg in reversed(all_messages[:-1]):
+        if isinstance(msg, AIMessage):
+            prev_content = msg.content if isinstance(msg.content, str) else ""
+            if prev_content.strip():
+                logger.debug(
+                    "_extract_reasoning: falling back to previous AIMessage "
+                    "content (%d chars)", len(prev_content),
+                )
+                return prev_content
+
+    logger.debug("_extract_reasoning: no reasoning signal found for tool call.")
+    return ""
+
+
 # ─── Harness ──────────────────────────────────────────────────────────────────
 
 
@@ -237,7 +283,6 @@ class AgentHarness:
         self.post_tool_hook: PostToolHook = post_tool_hook or (lambda r: None)
         self.system_prompt = system_prompt_override or self.config.system_prompt
 
-        logging.basicConfig(level=self.config.log_level)
         logger.setLevel(self.config.log_level)
 
         self._graph = self._build_graph()
@@ -286,76 +331,13 @@ class AgentHarness:
         logger.debug("Agent response (iter %d): %s", iterations, response.content)
         return {"messages": [response], "iterations": iterations + 1}
 
+    @staticmethod
     def _extract_reasoning(
-        self,
         ai_msg: AIMessage,
         all_messages: list,
     ) -> str:
-        """
-        Extract the agent's reasoning text that preceded a tool call.
-
-        Priority order (highest → lowest confidence):
-          1. ``ai_msg.content`` — standard reasoning in the tool-call message.
-          2. ``ai_msg.additional_kwargs["reasoning_content"]`` — Ollama qwen3:8b
-             and deepseek-r1 return their ``<think>`` block here separately.
-          3. Concatenated ``<think>`` blocks from additional_kwargs that Ollama
-             sometimes puts in ``additional_kwargs["thinking"]``.
-          4. The last *substantive* (non-tool-call-only) AIMessage content earlier
-             in the conversation — the agent often explains itself one turn before
-             calling a tool.
-          5. Empty string (no reasoning captured).
-
-        Args:
-            ai_msg:      The AIMessage that contains the tool calls.
-            all_messages: Full conversation message list (oldest → newest).
-
-        Returns:
-            Best available reasoning text (may still be empty if no signal found).
-        """
-        # ── Source 1: standard content ────────────────────────────────────────
-        content = ai_msg.content if isinstance(ai_msg.content, str) else ""
-        if content.strip():
-            return content
-
-        # ── Source 2: Ollama reasoning_content field ──────────────────────────
-        # qwen3:8b with Ollama returns chain-of-thought in additional_kwargs
-        # under 'reasoning_content' (mirrors OpenAI o1's field name).
-        extra = getattr(ai_msg, "additional_kwargs", {}) or {}
-        for key in ("reasoning_content", "thinking", "thought"):
-            cot = extra.get(key, "")
-            if isinstance(cot, str) and cot.strip():
-                logger.debug(
-                    "_extract_reasoning: found CoT in additional_kwargs[%r] (%d chars)",
-                    key, len(cot),
-                )
-                return cot
-
-        # ── Source 3: tool_use_block thinking (Anthropic-style) ───────────────
-        # Some APIs embed thinking as a list of content blocks.
-        if isinstance(ai_msg.content, list):
-            for block in ai_msg.content:
-                if isinstance(block, dict) and block.get("type") == "thinking":
-                    thinking = block.get("thinking", "")
-                    if thinking:
-                        return thinking
-
-        # ── Source 4: look back at previous AI messages ───────────────────────
-        # The agent often emits a reasoning message immediately before the
-        # tool-call message.  Walk backwards to find the last AIMessage with
-        # non-empty content that isn't this same message.
-        for msg in reversed(all_messages[:-1]):
-            if isinstance(msg, AIMessage):
-                prev_content = msg.content if isinstance(msg.content, str) else ""
-                if prev_content.strip():
-                    logger.debug(
-                        "_extract_reasoning: falling back to previous AIMessage "
-                        "content (%d chars)", len(prev_content),
-                    )
-                    return prev_content
-
-        # ── Source 5: no signal ───────────────────────────────────────────────
-        logger.debug("_extract_reasoning: no reasoning signal found for tool call.")
-        return ""
+        """Delegate to shared multi-source ``extract_reasoning()`` helper."""
+        return extract_reasoning(ai_msg, all_messages)
 
     def _instrumented_tool_node(self, state: AgentState) -> dict[str, Any]:
         """
@@ -524,6 +506,4 @@ class AgentHarness:
 
     async def arun(self, task: str, extra_context: Optional[str] = None) -> RunResult:
         """Async wrapper around run() for use in async test contexts."""
-        return await asyncio.get_event_loop().run_in_executor(
-            None, self.run, task, extra_context
-        )
+        return await asyncio.to_thread(self.run, task, extra_context)

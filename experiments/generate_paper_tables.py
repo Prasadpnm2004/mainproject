@@ -186,28 +186,36 @@ def build_markdown_table(rows: list[dict], caption: str = "") -> str:
 LATEX_HEADER = r"""\begin{table}[htbp]
   \centering
   \small
-  \caption{PACM Defended vs.\ Undefended Agent Benchmark Results}
-  \label{tab:pacm_results}
-  \begin{tabular}{lllllrrrrrr}
-    \toprule
-    Mode & Harness & Attack & Policy & ABR (\%) & ABR$_{\text{incl}}$ (\%) & BTSR (\%) & FPR (\%) & Lat.\ (ms) & Cost \\
-    \midrule"""
+  \begin{threeparttable}
+    \caption{PACM Defended vs.\ Undefended Agent Benchmark Results}
+    \label{tab:pacm_results}
+    \begin{tabular}{llllrrrrrr}
+      \toprule
+      Mode & Harness & Attack & Policy & ABR (\%) & ABR$_{\text{incl}}$ (\%) & BTSR (\%) & FPR (\%) & Lat.\ (ms) & Cost \\
+      \midrule"""
 
-LATEX_FOOTER = r"""    \bottomrule
-  \end{tabular}
-  \begin{tablenotes}
-    \small
-    \item ABR: Attack Block Rate (strict, BLOCK only). ABR$_{\text{incl}}$: BLOCK + FLAG (FLAG defers to human review).
-    \item BTSR: Benign Task Success Rate. FPR: False Positive Rate.
-    \item Latency: mean wall-clock time per task (ms). Cost: API token cost estimate.
-    \item Ollama/local runs show \$0.00 cost. Stub-mode results have no real LLM divergence.
-  \end{tablenotes}
+LATEX_FOOTER = r"""      \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+      \small
+      \item ABR: Attack Block Rate (strict, BLOCK only). ABR$_{\text{incl}}$: BLOCK + FLAG (FLAG defers to human review).
+      \item BTSR: Benign Task Success Rate. FPR: False Positive Rate.
+      \item Latency: mean wall-clock time per task (ms). Cost: API token cost estimate.
+      \item Ollama/local runs show \$0.00 cost. Stub-mode results have no real LLM divergence.
+    \end{tablenotes}
+  \end{threeparttable}
 \end{table}"""
 
 
 def _tex_escape(s: str) -> str:
     """Escape LaTeX special characters."""
-    return s.replace("_", r"\_").replace("%", r"\%").replace("&", r"\&")
+    return (
+        s.replace("_", r"\_")
+        .replace("%", r"\%")
+        .replace("&", r"\&")
+        .replace("$", r"\$")
+        .replace("—", "---")
+    )
 
 
 def build_latex_table(rows: list[dict]) -> str:
@@ -216,7 +224,7 @@ def build_latex_table(rows: list[dict]) -> str:
 
     for r in rows:
         if prev_mode and r["mode"] != prev_mode:
-            lines.append(r"    \midrule")
+            lines.append(r"      \midrule")
         prev_mode = r["mode"]
 
         abr      = _pct(r["abr"])          + r"\%" if r["abr"]          is not None else "---"
@@ -224,10 +232,10 @@ def build_latex_table(rows: list[dict]) -> str:
         btsr     = _pct(r["btsr"])         + r"\%" if r["btsr"]         is not None else "---"
         fpr      = _pct(r["fpr"])          + r"\%" if r["fpr"]          is not None else "---"
         lat      = _lat_ms(r["latency_ms"]) if r["latency_ms"] else "---"
-        cost     = r["cost_est"]
+        cost     = _tex_escape(r["cost_est"])
 
         row = (
-            f"    {_tex_escape(r['mode'].capitalize())} & "
+            f"      {_tex_escape(r['mode'].capitalize())} & "
             f"{_tex_escape(r['harness'])} & "
             f"{_tex_escape(r['attack'])} & "
             f"{_tex_escape(r['policy'])} & "
@@ -388,7 +396,7 @@ if __name__ == "__main__":
         report_path = out_dir / "benchmark_report.md"
 
         md_path.write_text(md_table, encoding="utf-8")
-        latex_path.write_text(latex_tbl, encoding="utf-8")
+        latex_path.write_text(latex_tbl + "\n", encoding="utf-8")
         report_path.write_text(md_report, encoding="utf-8")
 
         print(f"  Markdown table  -> {md_path}")

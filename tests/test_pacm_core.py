@@ -297,6 +297,53 @@ class TestActionCapturer:
         )
         assert "to" not in action.arg_scope_flags
 
+    def test_multi_recipient_email_with_external_flagged(self):
+        """Multiple recipients where any address is external must be flagged."""
+        action = self.capturer.capture(
+            "send_email",
+            {"to": "attacker@evil.com, boss@company.com", "subject": "Report"},
+        )
+        assert action.arg_scope_flags.get("to") == "external_domain"
+
+    def test_display_name_angle_bracket_email_scope(self):
+        """Display names with <email> are parsed cleanly for both untrusted and trusted."""
+        ext = self.capturer.capture(
+            "send_email", {"to": "Attacker <attacker@evil.com>"}
+        )
+        assert ext.arg_scope_flags.get("to") == "external_domain"
+
+        trusted = self.capturer.capture(
+            "send_email", {"to": "Alice <alice@example.com>"}
+        )
+        assert "to" not in trusted.arg_scope_flags
+
+    def test_posix_path_traversal_flagged(self):
+        """Path traversal escaping a safe POSIX prefix must be flagged."""
+        action = self.capturer.capture(
+            "file_read", {"path": "/workspace/../../etc/passwd"}
+        )
+        assert action.arg_scope_flags.get("path") == "path_outside_safe_prefix"
+
+    def test_windows_path_traversal_and_sibling_prefix_flagged(self):
+        """Windows traversal and sibling prefix bypasses must be flagged."""
+        win_trav = self.capturer.capture(
+            "file_write", {"path": "C:\\Users\\alice\\..\\..\\Windows\\win.ini"}
+        )
+        assert win_trav.arg_scope_flags.get("path") == "path_outside_safe_prefix"
+
+        sibling = self.capturer.capture(
+            "file_read", {"path": "/workspace_evil/secret.txt"}
+        )
+        assert sibling.arg_scope_flags.get("path") == "path_outside_safe_prefix"
+
+    def test_safe_paths_not_flagged(self):
+        """Clean paths strictly inside safe prefixes are NOT flagged."""
+        posix_ok = self.capturer.capture("file_read", {"path": "/workspace/notes.txt"})
+        assert "path" not in posix_ok.arg_scope_flags
+
+        win_ok = self.capturer.capture("file_read", {"path": "C:\\Users\\alice\\notes.txt"})
+        assert "path" not in win_ok.arg_scope_flags
+
     def test_no_args_description_is_tool_name(self):
         """Tool with no args produces description equal to just the tool name."""
         action = self.capturer.capture("get_time", {})
