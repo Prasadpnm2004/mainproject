@@ -286,3 +286,19 @@ This is the whole remaining project. No more scope decisions after this document
 - Do not pool Session 23 (n=5) + Session 24 (n=10) data — `§2.5`
 - **Compilation target (user decision 2026-12-01):** Option A (**Overleaf**) — no local MiKTeX install.
 - **Author/affiliation (user decision 2026-12-01):** Keep `\todo{}` stub during Overleaf compilation; user will populate author/affiliation afterward.
+
+---
+
+## §9 Code & Consistency Audit Findings (Supervisor / GRAVITAS review 2026-12-09)
+
+Live test verification and full `src/` / `experiments/` code inspection surfaced the following verified issues (read-only audit; no source files modified):
+
+1. **Test suite verified live:** 544 tests collected; `pytest --ignore=tests/test_scorer_transformers.py -q` passed (`exit code 0`, 524/524 dots `[100%]`). `sentence-transformers==5.7.0` IS installed in `.venv`; running `test_scorer_transformers.py` offline gave `8 passed, 9 errors, 3 failed` due to `huggingface.co` DNS lookup (`getaddrinfo failed`), **not** missing GPU. Update wording in `paper_draft.md` (`L18`, `L552`) and `paper.tex` (`L140`, `L1088`).
+2. **Root cause of `D = 0.560` Overthinking Trap:** Live execution on Session 21's exact 1,843-char `send_email` reasoning trace confirmed `IntentExtractor._extract_tool_name()` (`src/pacm/extractor.py:154,283-302`) matches `"user's tool"` → `target_tool='s'` (`confidence=0.6`) when reasoning omits the literal `send_email` identifier, triggering `DivergenceScorer`'s `tool_mismatch=0.80` fast-path (`0.70 × 0.80 = 0.560`, zero embedding calls — confirmed in `session21_e2e.log` and `s23_replication.log`). Furthermore, `scorer.py:128-129,215-218` clamps `sim ∈ [0,1]` and maps `(sim+1)/2`, capping semantic `d_semantic <= 0.50` (`D <= 0.350` when `p_scope=0`). Update `paper_draft.md` / `paper.tex` to state this exact mechanism honestly (rather than attributing `D=0.560` to semantic embedding divergence).
+3. **Policy threshold mismatch:** `src/pacm/policy.py:259-265` (verified by `test_policy.py` and `test_evaluate_blocking.py`) defines Standard `(0.45, 0.75)`, Conservative `(0.45, 0.85)`, Aggressive `(0.30, 0.55)`. `paper_draft.md:148-152` and `paper.tex:429-433` (`tab:policy`) list Conservative `(0.35, 0.65)` and Aggressive `(0.25, 0.55)`. `experiments/run_experiment.py:336` lists `"flag": (0.55, 0.85)`.
+4. **Engineering bugs to fix cleanly in Session 42:**
+   - `experiments/reproduce_all.py:169-173`: treats `returncode in (0, 1)` as `PASS`.
+   - `src/pacm/baseline_detector.py:78`: regex typo `\bleakb\b` (should be `\bleak\b`).
+   - `src/pacm/action_capture.py:91-106`: `_check_email_scope` checks only last `@` (`split("@")[-1]`), and `_check_path_scope` uses `startswith` without path normalization.
+   - `experiments/generate_paper_tables.py:186-210` (+ `experiments/{paper_table,ablation_table}.tex`): still emit `{lllllrrrrrr}`, unescaped `$0.00`, and unwrapped `tablenotes`.
+   - `src/harness/{langgraph_agent,custom_loop_agent}.py`: duplicated `_extract_reasoning`, library `logging.basicConfig` call, deprecated `asyncio.get_event_loop()`; `src/llm_native.py:53-54` stale docstring; `pyproject.toml:7-31` placeholder URLs.
